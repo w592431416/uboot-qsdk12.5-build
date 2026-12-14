@@ -54,6 +54,11 @@ config QCA8033_PHY
 config QCA8081_PHY
 	bool "Enable QCA8081 PHY support"
 
+config YT8821_PHY
+	bool "Enable Motorcomm YT8821 2.5G PHY support (Xiaomi BE3600)"
+	help
+	  Enable the Motorcomm YT8821 2.5G Ethernet PHY used by Xiaomi BE3600.
+
 config DPR_EXECUTE
 	bool "Enable DPR support"
 

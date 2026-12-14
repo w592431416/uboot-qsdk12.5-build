@@ -80,6 +80,9 @@ extern void ipq5332_qca8075_phy_interface_set_mode(uint32_t phy_id,
 							uint32_t mode);
 extern int ipq_qca8033_phy_init(struct phy_ops **ops, u32 phy_id);
 extern int ipq_qca8081_phy_init(struct phy_ops **ops, u32 phy_id);
+#ifdef CONFIG_YT8821_PHY
+extern int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id);
+#endif
 extern int ipq_qca_aquantia_phy_init(struct phy_ops **ops, u32 phy_id);
 extern int ipq_board_fw_download(unsigned int phy_addr);
 extern int ipq_qca8084_hw_init(phy_info_t * phy_info[]);
@@ -1122,14 +1125,16 @@ static int ipq5332_eth_init(struct eth_device *eth_dev, bd_t *this)
 			if ((phy_info->phy_type == SFP_PHY_TYPE) ||
 				(phy_info->phy_type == RTL8221D_PHY_TYPE) ||
 				(phy_info->phy_type == QCA8081_PHY_TYPE) ||
-				(phy_info->phy_type == QCA8084_PHY_TYPE)) {
+				(phy_info->phy_type == QCA8084_PHY_TYPE) ||
+				(phy_info->phy_type == YT8821_PHY_TYPE)) {
 				clk[0] = 0x301;
 				clk[2] = 0x401;
 			}
 
 			if ((phy_info->phy_type == QCA8081_PHY_TYPE) ||
 				(phy_info->phy_type == RTL8221D_PHY_TYPE) ||
-				(phy_info->phy_type == QCA8084_PHY_TYPE)) {
+				(phy_info->phy_type == QCA8084_PHY_TYPE) ||
+				(phy_info->phy_type == YT8821_PHY_TYPE)) {
 				sgmii_mode = EPORT_WRAPPER_SGMII_PLUS;
 			}
 		break;
@@ -2088,6 +2093,21 @@ int ipq5332_edma_init(void *edma_board_cfg)
 
 			if(phy_info->phy_type == UNUSED_PHY_TYPE)
 				continue;
+
+#ifdef CONFIG_YT8821_PHY
+			/* Xiaomi BE3600: Motorcomm YT8821C 2.5G PHY. Bind by
+			 * phy_type rather than MDIO chip-ID probing: the PHY sits
+			 * behind the YT9215S switch and ID probing is unreliable.
+			 */
+			if (phy_info->phy_type == YT8821_PHY_TYPE) {
+				ret = ipq_yt8821_phy_init(
+					&ipq5332_edma_dev[i]->ops[phy_id],
+					phy_addr);
+				if (ret)
+					goto init_failed;
+				continue;
+			}
+#endif
 
 #ifdef CONFIG_IPQ_REALTEK
 			if (phy_info->phy_type == RTL8372N_SWITCH_TYPE) {
