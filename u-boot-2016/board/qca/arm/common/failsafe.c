@@ -75,6 +75,8 @@ static struct jdc_fw_entry {
 
 static char gl_fw_ubi_name[66];
 static ulong factory_fw_kernel_size;
+static const void *xiaomi_hdr1_ubi_addr;
+static ulong xiaomi_hdr1_ubi_size;
 
 static char info[666];
 static char resp[888];
@@ -479,7 +481,7 @@ static int failsafe_run_command_list(void)
 static int failsafe_validate_firmware(const void *data_addr, ulong data_size)
 {
     int ret = RET_SUCCESS;
-	size_t kernel_size, rootfs_size;
+	size_t kernel_size, rootfs_size, ubi_size;
 
     switch (fw_type) {
     case FW_TYPE_FIT:
@@ -536,6 +538,19 @@ static int failsafe_validate_firmware(const void *data_addr, ulong data_size)
 #endif /* CONFIG_ARCH_IPQ5332 */
         ret = parse_jdcloud_firmware(data_addr);
         break;
+    case FW_TYPE_XIAOMI_HDR1:
+        RETURN_IF_NAND_FLASH_NOT_FOUND;
+        ret = get_xiaomi_hdr1_ubi(data_addr, data_size,
+                                  &xiaomi_hdr1_ubi_addr,
+                                  &ubi_size);
+        if (ret) {
+            handle_wrong_fw_type("Xiaomi HDR1 Firmware");
+            return RET_WRONG_FW_TYPE;
+        }
+        xiaomi_hdr1_ubi_size = (ulong)ubi_size;
+        ret = validate_file_size("firmware root.ubi", "rootfs",
+                                 xiaomi_hdr1_ubi_size);
+        break;
     case FW_TYPE_UBI:
         RETURN_IF_NAND_FLASH_NOT_FOUND;
         ret = validate_file_size("firmware", "rootfs", data_size);
@@ -580,6 +595,7 @@ static int failsafe_validate_art(const void *data_addr, ulong data_size)
     case FW_TYPE_SIMG_NOR:
     case FW_TYPE_SYSUPGRADE:
     case FW_TYPE_UBI:
+    case FW_TYPE_XIAOMI_HDR1:
         handle_wrong_fw_type("ART");
         return RET_WRONG_FW_TYPE;
     default:
@@ -702,6 +718,12 @@ static int failsafe_write_firmware(ulong data_addr, ulong data_size)
 		ADD_CMD_TO_LIST("untar 0x%lx 0x%lx", data_addr, data_size);
 		ADD_CMD_TO_LIST("flash 0:HLOS $kernel_addr $kernel_size");
 		ADD_CMD_TO_LIST("flash rootfs $rootfs_addr $rootfs_size");
+		break;
+	case FW_TYPE_XIAOMI_HDR1:
+		RETURN_IF_NAND_FLASH_NOT_FOUND;
+		ADD_CMD_TO_LIST("flash rootfs 0x%lx 0x%lx",
+			(ulong)(uintptr_t)xiaomi_hdr1_ubi_addr,
+			xiaomi_hdr1_ubi_size);
 		break;
 	case FW_TYPE_UBI:
 		RETURN_IF_NAND_FLASH_NOT_FOUND;

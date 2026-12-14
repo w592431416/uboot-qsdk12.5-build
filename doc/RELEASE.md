@@ -3,6 +3,7 @@
 | 平台    | 设备                                   | 型号              | 备注                                            |
 | :------ | :------------------------------------- | :---------------- | :---------------------------------------------- |
 | IPQ53xx | Xiaomi BE3600 Pro (5/8 Ethernet ports) | xiaomi_be3600-pro | 该机型正式版可能有锁，若有锁则不要刷写此 U-Boot        |
+| IPQ53xx | Xiaomi BE3600                          | xiaomi-be3600     | 新增目标；兼容 OpenWrt UBI 和 Xiaomi 官方 HDR1/root.ubi 固件 |
 | IPQ60xx | AnySafe E1                             | anysafe_e1        | 待测试                                           |
 | IPQ60xx | Redmi AX5                              | redmi_ax5         | 待测试                                           |
 | IPQ60xx | Xiaomi AX1800                          | xiaomi_ax1800     | 待测试                                           |
@@ -22,6 +23,7 @@
 
 - U-Boot 启动时打印设备信息（设备型号和 config_name）。
 - 支持刷写纯 NOR 固件（分区表参考高通 [meta-tools](https://github.com/chenxin527/meta-tools) 中的 nor-partition.xml），暂不支持刷写单 firmware 分区的纯 NOR 固件。
+- Xiaomi BE3600: Web 界面新增小米官方 HDR1 固件识别，自动解包 `root.ubi` 并写入 rootfs；MIBIB 分区表可直接在 Web 界面刷写。
 
 ## BUG 修复
 

@@ -38,6 +38,7 @@ typedef enum {
     FW_TYPE_SIMG_NOR,           /* SPI-NOR 的闪存镜像，至少包含 SBL1 和 MIBIB */
     FW_TYPE_SYSUPGRADE,         /* Sysupgrade Tar 格式的固件 */
     FW_TYPE_UBI,                /* UBI 固件（针对 NAND 机型） */
+    FW_TYPE_XIAOMI_HDR1,        /* 小米官方 HDR1 固件（内含 root.ubi） */
 } fw_type_t;
 
 #define FW_TYPE_SIMG_EMMC FW_TYPE_GPT /* eMMC 的闪存镜像，只需以 GPT 开头即可 */
@@ -81,6 +82,22 @@ typedef enum {
 #define HEADER_MAGIC_GLINET_V4     0x74636166
 #define HEADER_MAGIC_JDCLOUD       0x636D6D65
 
+/*
+ * Xiaomi official firmware (HDR1):
+ *   0x00: "HDR1"
+ *   0x10: u32 files[8] - section header offsets (little endian)
+ *   Each section header is 0x30 bytes, magic 0xBABE at offset 0,
+ *   payload size at offset 8, payload name at offset 16.
+ *   `root.ubi` payload starts right after its 0x30-byte header.
+ */
+#define HEADER_MAGIC_XIAOMI_HDR1   0x31524448
+#define HEADER_MAGIC_XIAOMI_FILE   0xBABE
+#define XIAOMI_HDR1_HEADER_SIZE    0x30
+#define XIAOMI_HDR1_FILE_HDR_SIZE  0x30
+#define XIAOMI_HDR1_MAX_SECTIONS   8
+
+int get_xiaomi_hdr1_ubi(const void *addr, size_t size,
+			const void **ubi_addr, size_t *ubi_size);
 fw_type_t check_fw_type(uintptr_t addr, size_t size);
 char *fw_type_to_string(fw_type_t fw_type);
 

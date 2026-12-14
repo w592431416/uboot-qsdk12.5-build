@@ -91,4 +91,13 @@ config TARGET_IPQ5332_XIAOMI_BE3600_PRO
 	  Enable universal support for Xiaomi BE3600 Pro RP01/RP02 with
 	  runtime detection of one RTL8372N plus RTL8221D or two RTL8372N
 	  switches.
+
+config TARGET_IPQ5332_XIAOMI_BE3600
+    bool "Xiaomi BE3600 board support (OpenWrt and Xiaomi stock firmware)"
+	default n
+    help
+	  Enable support for Xiaomi BE3600 (MI04.1-C2). The runtime switch
+	  detection from BE3600 Pro is shared. The built U-Boot can boot
+	  OpenWrt FIT images and Xiaomi stock FIT images from the rootfs UBI,
+	  and the Web UI can flash UBI, Xiaomi HDR1 firmware and MIBIB.
 endif

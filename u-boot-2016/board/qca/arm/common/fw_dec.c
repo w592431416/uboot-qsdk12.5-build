@@ -26,6 +26,90 @@
 #define U32_DATA_AT_OFFSET(n) (*((const u32 *)(n)))
 #define U64_DATA_AT_OFFSET(n) (*((const u64 *)(n)))
 
+static u16 xiaomi_le16(const u8 *p)
+{
+	return (u16)p[0] | ((u16)p[1] << 8);
+}
+
+static u32 xiaomi_le32(const u8 *p)
+{
+	return (u32)p[0] | ((u32)p[1] << 8) | \
+	       ((u32)p[2] << 16) | ((u32)p[3] << 24);
+}
+
+static int xiaomi_name_eq(const u8 *name, const char *want)
+{
+	while (*want) {
+		if (*name != (u8)*want)
+			return 0;
+		name++;
+		want++;
+	}
+
+	return *name == '\0';
+}
+
+static int xiaomi_section_is_ubi(const u8 *buf, size_t size, u32 off,
+				 const void **ubi_addr, size_t *ubi_size)
+{
+	u32 sec_size;
+	u32 data_off;
+
+	if (off > size || size - off < XIAOMI_HDR1_FILE_HDR_SIZE)
+		return -1;
+	if (xiaomi_le16(buf + off) != HEADER_MAGIC_XIAOMI_FILE)
+		return -1;
+
+	data_off = off + XIAOMI_HDR1_FILE_HDR_SIZE;
+	sec_size = xiaomi_le32(buf + off + 8);
+	if (!sec_size || sec_size > size - data_off)
+		return -1;
+	if (buf[data_off] != 'U' || buf[data_off + 1] != 'B' ||
+	    buf[data_off + 2] != 'I' || buf[data_off + 3] != '#')
+		return -1;
+
+	*ubi_addr = buf + data_off;
+	*ubi_size = sec_size;
+	return 0;
+}
+
+int get_xiaomi_hdr1_ubi(const void *addr, size_t size,
+			const void **ubi_addr, size_t *ubi_size)
+{
+	const u8 *buf = addr;
+	int i;
+	u32 off;
+
+	if (!buf || !ubi_addr || !ubi_size || size < XIAOMI_HDR1_HEADER_SIZE)
+		return -1;
+	if (buf[0] != 'H' || buf[1] != 'D' || buf[2] != 'R' || buf[3] != '1')
+		return -1;
+
+	/* Prefer the named root.ubi section used by official firmware. */
+	for (i = 0; i < XIAOMI_HDR1_MAX_SECTIONS; i++) {
+		off = xiaomi_le32(buf + 16 + i * 4);
+		if (!off)
+			continue;
+		if (off > size || size - off < XIAOMI_HDR1_FILE_HDR_SIZE)
+			continue;
+		if (!xiaomi_name_eq(buf + off + 16, "root.ubi"))
+			continue;
+		if (!xiaomi_section_is_ubi(buf, size, off, ubi_addr, ubi_size))
+			return 0;
+	}
+
+	/* Fallback: accept any HDR1 section whose payload starts with UBI#. */
+	for (i = 0; i < XIAOMI_HDR1_MAX_SECTIONS; i++) {
+		off = xiaomi_le32(buf + 16 + i * 4);
+		if (!off)
+			continue;
+		if (!xiaomi_section_is_ubi(buf, size, off, ubi_addr, ubi_size))
+			return 0;
+	}
+
+	return -1;
+}
+
 fw_type_t check_fw_type(uintptr_t addr, size_t size)
 {
 	switch (U32_DATA_AT_OFFSET(addr)) {
@@ -68,6 +152,16 @@ fw_type_t check_fw_type(uintptr_t addr, size_t size)
 		return FW_TYPE_UNKNOWN;
 	case HEADER_MAGIC_UBI:
 		return FW_TYPE_UBI;
+	case HEADER_MAGIC_XIAOMI_HDR1:
+	{
+		const void *ubi_addr;
+		size_t ubi_size;
+
+		if (!get_xiaomi_hdr1_ubi((const void *)addr, size,
+					 &ubi_addr, &ubi_size))
+			return FW_TYPE_XIAOMI_HDR1;
+		return FW_TYPE_UNKNOWN;
+	}
 	default:
 		if (U16_DATA_AT_OFFSET(addr + 0x1FE) == HEADER_MAGIC_GPT)
 			return FW_TYPE_GPT;
@@ -108,6 +202,8 @@ char *fw_type_to_string(fw_type_t fw_type)
 		return "Sysupgrade Firmware";
 	case FW_TYPE_UBI:
 		return "UBI Firmware";
+	case FW_TYPE_XIAOMI_HDR1:
+		return "Xiaomi Official Firmware (HDR1)";
 	case FW_TYPE_UNKNOWN:
 	default:
 		return "Unknown";
