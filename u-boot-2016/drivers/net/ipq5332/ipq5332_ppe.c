@@ -35,8 +35,7 @@ DECLARE_GLOBAL_DATA_PTR;
 
 #define pr_info(fmt, args...) printf(fmt, ##args);
 
-#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO) || \
-    defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600)
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO
 static int ipq5332_interface_mode_override[2] = { -1, -1 };
 
 void ipq5332_ppe_interface_mode_override(uint32_t mode0, uint32_t mode1)
@@ -759,8 +758,7 @@ void ipq5332_ppe_interface_mode_init(void)
 		return;
 	}
 
-#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO) || \
-    defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600)
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO
 	mode0 = ipq5332_interface_mode_override[0];
 	if (mode0 < 0)
 		mode0 = fdtdec_get_uint(gd->fdt_blob, node, "switch_mac_mode0", -1);
@@ -772,8 +770,7 @@ void ipq5332_ppe_interface_mode_init(void)
 		return;
 	}
 
-#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO) || \
-    defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600)
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO
 	mode1 = ipq5332_interface_mode_override[1];
 	if (mode1 < 0)
 		mode1 = fdtdec_get_uint(gd->fdt_blob, node, "switch_mac_mode1", -1);

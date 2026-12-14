@@ -1806,8 +1806,7 @@ void get_mdio_info(int offset, mdio_info_t * mdio_info[], int max_phy_ports)
 	}
 }
 
-#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO) || \
-    defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600)
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO
 static void ipq5332_set_realtek_port(int port, u32 phy_addr, u32 phy_type,
 				     int uniphy_id, int mode, u32 speed)
 {
@@ -2061,8 +2060,7 @@ int ipq5332_edma_init(void *edma_board_cfg)
 		if (ret)
 			goto init_failed;
 
-#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO) || \
-    defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600)
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO
 		ret = ipq5332_detect_be3600_topology();
 		if (ret)
 			goto init_failed;
