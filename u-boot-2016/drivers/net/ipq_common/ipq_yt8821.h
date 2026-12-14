@@ -13,6 +13,11 @@
 #ifndef _IPQ_YT8821_H_
 #define _IPQ_YT8821_H_
 
+/* struct phy_ops is defined here; include it before any declaration that
+ * uses it (ipq_yt8821_phy_init), otherwise GCC treats it as a local
+ * declaration inside the parameter list and -Werror turns that into an error. */
+#include "ipq_phy.h"
+
 /* Standard MII registers */
 #define YT8821_MII_BMCR			0x00
 #define YT8821_MII_BMSR			0x01

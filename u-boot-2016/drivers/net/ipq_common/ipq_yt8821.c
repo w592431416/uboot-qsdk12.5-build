@@ -18,8 +18,8 @@
 #include <asm/io.h>
 #include <malloc.h>
 #include <phy.h>
-#include "ipq_yt8821.h"
 #include "ipq_phy.h"
+#include "ipq_yt8821.h"
 
 extern int ipq_mdio_read(int mii_id, int regnum, ushort *data);
 extern int ipq_mdio_write(int mii_id, int regnum, u16 data);
