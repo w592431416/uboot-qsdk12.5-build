@@ -263,15 +263,26 @@
 			};
 		};
 
+		/*
+		 * 2026-12-15 hardware-verified:
+		 *   - The real YT8821C 2.5G PHY sits at MDIO addr 0 (also
+		 *     mirrored at 7/20/27). 0x1d is NOT a PHY -- it is the
+		 *     YT9215S switch indirect-register window (see
+		 *     YT_SW_MDIO_ADDR in ipq_yt8821.h), so it must only be
+		 *     used by the switch init path, never as phy_address.
+		 *   - The PC must be plugged into the single 2.5G port (the
+		 *     LAN ports are on the YT9215S switch and are not bridged
+		 *     to eth0 by this U-Boot).
+		 */
 		port_phyinfo {
 			port@0 {
-				phy_address = <0x1d>;
+				phy_address = <0x0>;
 				phy_type = <YT8821_PHY_TYPE>;
 				forced-speed = <2500>;
 				forced-duplex = <1>;
 			};
 			port@1 {
-				phy_address = <0x1d>;
+				phy_address = <0x0>;
 				phy_type = <YT8821_PHY_TYPE>;
 				forced-speed = <2500>;
 				forced-duplex = <1>;

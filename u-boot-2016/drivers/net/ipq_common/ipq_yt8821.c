@@ -77,7 +77,7 @@ static void ytphy_restore_page(u32 phy, int page)
 			 YTPHY_RSSR_SPACE_MASK, set);
 }
 
-/* SerDes / fiber side init: force 2500BASE-X, disable AN, tune VCO */
+/* SerDes / fiber side init: 2500BASE-X chip mode + UTP autoneg + VCO tune */
 static void yt8821_serdes_init(u32 phy)
 {
 	int old_page;
@@ -86,11 +86,11 @@ static void yt8821_serdes_init(u32 phy)
 	ytphy_modify_ext(phy, YTPHY_REG_SPACE_SELECT_REG,
 			 YTPHY_RSSR_SPACE_MASK, YTPHY_RSSR_FIBER_SPACE);
 
-	/* Disable autonegotiation in BMCR (BMCR_ANENABLE = BIT(12)) */
-	{
-		int bmcr = yt_read(phy, YT8821_MII_BMCR);
-		yt_write(phy, YT8821_MII_BMCR, bmcr & ~0x1000);
-	}
+	/* Enable + restart autonegotiation in BMCR (BIT12=ANEN, BIT9=ANRESTART).
+	 * Hardware-verified 2026-12-15: the 2.5G port must run AN to link with
+	 * a 1G peer (PC). Forcing 2500BASE-X with AN off (bmcr & ~0x1000) left
+	 * BMSR link permanently down even after chip-config mode_sel=1. */
+	yt_write(phy, YT8821_MII_BMCR, 0x1200);
 
 	ytphy_modify_ext(phy, YT8821_SDS_EXT_CSR_CTRL_REG,
 			 YT8821_SDS_EXT_CSR_VCO_LDO_EN |
