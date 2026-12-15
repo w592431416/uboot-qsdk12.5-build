@@ -218,13 +218,6 @@ static void yt8821_auto_sleep_config(u32 phy)
 	ytphy_restore_page(phy, old_page);
 }
 
-/* Soft reset */
-static void yt8821_soft_reset(u32 phy)
-{
-	ytphy_modify_ext(phy, YT8531_CHIP_CONFIG_REG,
-			 YT8531_CCR_SW_RST, 0);
-}
-
 /* Full YT8821 configuration sequence (from mainline yt8821_config) */
 static void yt8821_config(u32 phy)
 {
@@ -238,7 +231,17 @@ static void yt8821_config(u32 phy)
 	yt8821_serdes_init(phy);
 	yt8821_utp_init(phy);
 	yt8821_auto_sleep_config(phy);
-	yt8821_soft_reset(phy);
+
+	/* Hardware-verified 2026-12-15: the mainline sequence ends with
+	 * yt8821_soft_reset(), which on this board clears BMCR back to 0x1040
+	 * (autoneg disabled) and leaves the link permanently DOWN against the
+	 * 1G PC peer -- even though mode_sel=1 and the analog tuning are valid.
+	 * The link only came up on the serial console after re-enabling AN as
+	 * the FINAL register write.  So skip the soft reset entirely and end
+	 * with autoneg enabled + restarted (BMCR=0x1200).  This reproduces the
+	 * exact register state that made ping work.
+	 */
+	yt_write(phy, YT8821_MII_BMCR, 0x1200);
 }
 
 /* ---- YT9215S switch init (reverse-engineered from u-boot.mbn) ---- */
@@ -372,6 +375,7 @@ int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id)
 {
 	struct phy_ops *yt_ops;
 	u16 id1, id2;
+	static int yt_init_done = 0;
 
 	yt_ops = (struct phy_ops *)malloc(sizeof(struct phy_ops));
 	if (!yt_ops)
@@ -381,6 +385,15 @@ int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id)
 	yt_ops->phy_get_speed = yt8821_phy_get_speed;
 	yt_ops->phy_get_duplex = yt8821_phy_get_duplex;
 	*ops = yt_ops;
+
+	/* Hardware-verified 2026-12-15: eth_init() is re-run on every
+	 * ping / failsafe web / telnet start.  Re-initialising the switch and
+	 * PHY each time toggles mode_sel and soft-reset, which tears down the
+	 * already-established link.  Do the hardware init exactly once; later
+	 * calls only need to re-bind the ops table.
+	 */
+	if (yt_init_done)
+		return 0;
 
 	/* Bring up the YT9215S switch first (as u-boot.mbn does), then
 	 * configure the YT8821C 2.5G PHY behind it.
@@ -393,6 +406,7 @@ int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id)
 
 	yt8821_config(phy_id);
 	printf("YT8821 init done\n");
+	yt_init_done = 1;
 
 	return 0;
 }
