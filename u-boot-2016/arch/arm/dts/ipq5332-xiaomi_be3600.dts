@@ -243,8 +243,8 @@
 		 * software flag -- it does NOT use QCA8084 link polling.
 		 * CONFIG_YT8821_PHY enables ipq_yt8821.c which replicates this.
 		 */
-		switch_mac_mode0 = <PORT_WRAPPER_SGMII_PLUS>;
-		switch_mac_mode1 = <PORT_WRAPPER_SGMII_PLUS>;
+		switch_mac_mode0 = <PORT_WRAPPER_SGMII0_RGMII4>;
+		switch_mac_mode1 = <PORT_WRAPPER_SGMII0_RGMII4>;
 		qca808x_gpio = <51>;
 		qca808x_gpio_cnt = <1>;
 
@@ -278,13 +278,13 @@
 			port@0 {
 				phy_address = <0x0>;
 				phy_type = <YT8821_PHY_TYPE>;
-				forced-speed = <2500>;
+				forced-speed = <1000>;
 				forced-duplex = <1>;
 			};
 			port@1 {
 				phy_address = <0x0>;
 				phy_type = <YT8821_PHY_TYPE>;
-				forced-speed = <2500>;
+				forced-speed = <1000>;
 				forced-duplex = <1>;
 			};
 		};

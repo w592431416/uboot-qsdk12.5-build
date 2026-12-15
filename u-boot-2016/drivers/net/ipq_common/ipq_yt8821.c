@@ -223,8 +223,12 @@ static void yt8821_config(u32 phy)
 {
 	int set;
 
-	/* Force 2500BASE-X chip mode: FIELD_PREP(GENMASK(2,0), 1) */
-	set = (YT8821_CHIP_MODE_FORCE_BX2500 << 0) & YTPHY_CCR_MODE_SEL_MASK;
+	/* Auto 2500BASE-X/SGMII chip mode.  The board is connected to a 1G
+	 * PC peer, so forcing 2500BASE-X leaves the MAC/PHY interface速率
+	 * mismatched.  mode_sel=0 lets YT8821 follow the negotiated link:
+	 * 2500BASE-X at 2.5G, SGMII at 1G/100M/10M.
+	 */
+	set = (YT8821_CHIP_MODE_AUTO_BX2500_SGMII << 0) & YTPHY_CCR_MODE_SEL_MASK;
 	ytphy_modify_ext(phy, YT8531_CHIP_CONFIG_REG,
 			 YTPHY_CCR_MODE_SEL_MASK, (u16)set);
 
@@ -264,7 +268,8 @@ static void yt_switch_reg_write(u32 reg, u32 val)
  *  - configure external port E_P0 = 0x1fc
  *  - set E_P0/E_P1 SerDes mode = 0
  *  - start E_P0 = 1
- *  - set E_P0 / E_P1 speed+duplex = 0x27a
+ *  - set E_P0 / E_P1 speed+duplex = 0x0fa
+ *    (SGMII PHY mode, force link, full duplex, 1000M, RX/TX pause)
  */
 void ipq_yt8821_switch_init(void)
 {
@@ -290,9 +295,9 @@ void ipq_yt8821_switch_init(void)
 	yt_switch_reg_write(YT_SW_REG_EP0_START, 0x1);
 	printf("start E_P0 success\n");
 
-	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x27a);
+	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x0fa);
 	printf("set E_P0 speed duplex\n");
-	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x27a);
+	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x0fa);
 	printf("set E_P1 speed duplex\n");
 
 	/* u-boot.mbn sets a software link-up flag here ("now phy status is 1") */
@@ -348,7 +353,7 @@ static u32 yt8821_phy_get_speed(u32 dev_id, u32 phy_id,
 	int val;
 
 	if (yt_switch_link_up) {
-		*speed = FAL_SPEED_2500;
+		*speed = FAL_SPEED_1000;
 		return 0;
 	}
 
