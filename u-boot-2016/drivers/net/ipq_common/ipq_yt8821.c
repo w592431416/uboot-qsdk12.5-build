@@ -335,6 +335,25 @@ void ipq_yt8821_switch_init(void)
 			    YT_SW_EXT_CPU_PORT_PORT(8));
 	printf("set CPU uplink port 8 (no tag)\n");
 
+	/*
+	 * e-version LAN fix, part 1: port isolation.
+	 *
+	 * Mainline yt921x_port_setup() writes 0 for a user port (no port is
+	 * isolated from it, so it can reach the CPU/uplink) and ~cpu_mask for
+	 * a CPU port.  The reverse-engineered u-boot.mbn init sequence never
+	 * touches these registers, so on a fresh YT9215S the LAN ports may
+	 * remain isolated from external CPU port 8 -- link/LED up, zero
+	 * traffic.  Clear it before configuring VLAN membership.
+	 */
+	{
+		int p;
+		for (p = 0; p <= 4; p++)
+			yt_switch_reg_write(YT_SW_REG_PORT_ISOLATION(p), 0);
+		yt_switch_reg_write(YT_SW_REG_PORT_ISOLATION(8),
+				    ~(u32)YT_SW_PORT_ISOLATION_BLOCKn(8));
+	}
+	printf("clear port isolation I_P0-I_P4 + P8\n");
+
 	/* VLAN 1: LAN electrical ports 0-4 and uplink port 8, untagged. */
 	yt_switch_reg_write(YT_SW_REG_VLAN_CTRL(1), 0x9f80);
 	yt_switch_reg_write(YT_SW_REG_VLAN_CTRL1(1), 0x1df00);
@@ -351,6 +370,27 @@ void ipq_yt8821_switch_init(void)
 		yt_switch_reg_write(YT_SW_REG_PORT_VLAN_CTRL1(8), 0);
 	}
 	printf("set PVID1 + accept untagged\n");
+
+	/*
+	 * e-version LAN fix, part 2: flooding + CPU copy.
+	 *
+	 * VLAN membership alone does not make a YT9215S flood ARP/DHCP
+	 * broadcasts.  Mainline writes:
+	 *   FILTER_UNK_UCAST = ~0
+	 *   CPU_COPY        = CPU_COPY_TO_EXT_CPU
+	 * in yt921x_dsa_setup(), and toggles the per-port bits in
+	 * FILTER_MCAST / FILTER_BCAST from yt921x_bridge_flags() when bridge
+	 * flooding is enabled.  U-Boot has no bridge driver to do that, so
+	 * set the complete port mask (ports 0-10, including external CPU
+	 * port 8) once here.  Without this, broadcast frames from the LAN
+	 * ports die inside the switch and the PC never gets DHCP/ARP reply.
+	 */
+	yt_switch_reg_write(YT_SW_REG_FILTER_UNK_UCAST, 0xffffffffu);
+	yt_switch_reg_write(YT_SW_REG_FILTER_UNK_MCAST, YT_SW_FILTER_PORTS_M);
+	yt_switch_reg_write(YT_SW_REG_FILTER_MCAST, YT_SW_FILTER_PORTS_M);
+	yt_switch_reg_write(YT_SW_REG_FILTER_BCAST, YT_SW_FILTER_PORTS_M);
+	yt_switch_reg_write(YT_SW_REG_CPU_COPY, YT_SW_CPU_COPY_TO_EXT_CPU);
+	printf("enable UNK/BC/MC flood + copy to CPU\n");
 
 	/* u-boot.mbn sets a software link-up flag here ("now phy status is 1") */
 	yt_switch_link_up = 1;

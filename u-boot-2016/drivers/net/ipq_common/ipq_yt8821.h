@@ -176,6 +176,25 @@
 #define YT_SW_REG_PORT_VLAN_CTRL(p)	(0x000230010 + 4 * (p))
 #define YT_SW_REG_PORT_VLAN_CTRL1(p)	(0x000230080 + 4 * (p))
 
+/* YT9215S port isolation, flooding and CPU-copy registers.
+ *
+ * These are the pieces mainline Linux sets in yt921x_dsa_setup() /
+ * yt921x_port_setup() / yt921x_bridge_flags().  Without them the LAN PHY
+ * LEDs light up but ARP/DHCP frames never reach the CPU/uplink port:
+ * "LED on but no IP" -- exactly the BE3600 symptom. */
+#define YT_SW_REG_PORT_ISOLATION(p)	(0x000180294 + 4 * (p))
+#define YT_SW_PORT_ISOLATION_BLOCKn(p)	(1u << (p))
+
+#define YT_SW_REG_FILTER_UNK_UCAST	0x000180508
+#define YT_SW_REG_FILTER_UNK_MCAST	0x00018050c
+#define YT_SW_REG_FILTER_MCAST		0x000180510
+#define YT_SW_REG_FILTER_BCAST		0x000180514
+#define YT_SW_FILTER_PORTS_M		0x7ffu		/* GENMASK(10, 0) */
+#define YT_SW_FILTER_PORTn(p)		(1u << (p))
+
+#define YT_SW_REG_CPU_COPY		0x000180690
+#define YT_SW_CPU_COPY_TO_EXT_CPU	0x00000001u	/* BIT(0) */
+
 void ipq_yt8821_switch_init(void);
 int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id);
 
