@@ -160,6 +160,22 @@
 #define YT_SW_REG_EP0_SPEED		0x0008008c
 #define YT_SW_REG_EP1_SPEED		0x00080090
 
+/* YT9215S CPU/uplink port + VLAN registers.
+ * Offsets/bit layout verified against Linux mainline
+ * drivers/net/dsa/yt921x.c (YT921X_EXT_CPU_PORT / VLANn_CTRL). */
+#define YT_SW_REG_EXT_CPU_PORT		0x0008000c
+#define YT_SW_EXT_CPU_PORT_TAG_EN	0x8000	/* BIT(15) - DSA tag, NOT used in U-Boot */
+#define YT_SW_EXT_CPU_PORT_EN		0x4000	/* BIT(14) - enable external CPU port */
+#define YT_SW_EXT_CPU_PORT_PORT(x)	((x) & 0xf)
+
+#define YT_SW_REG_VLAN_CTRL(n)		(0x000188000 + 8 * (n))
+#define YT_SW_VLAN_CTRL_PORT(p)		(1u << ((p) + 7))	/* GENMASK(17,7) */
+#define YT_SW_REG_VLAN_CTRL1(n)		(0x000188004 + 8 * (n))
+#define YT_SW_VLAN_CTRL1_UNTAG_PORT(p)	(1u << ((p) + 8))	/* GENMASK(18,8) */
+
+#define YT_SW_REG_PORT_VLAN_CTRL(p)	(0x000230010 + 4 * (p))
+#define YT_SW_REG_PORT_VLAN_CTRL1(p)	(0x000230080 + 4 * (p))
+
 void ipq_yt8821_switch_init(void);
 int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id);
 
