@@ -243,8 +243,24 @@
 		 * software flag -- it does NOT use QCA8084 link polling.
 		 * CONFIG_YT8821_PHY enables ipq_yt8821.c which replicates this.
 		 */
+		/*
+		 * Reference: OpenWrt xiaomibe3600-0804 (2.5G forced) DTB has
+		 *   switch_mac_mode  = 0x0c (SGMII_PLUS / 2500BASE-X)
+		 *   switch_mac_mode1 = 0x0c
+		 *   switch_cpu_bmp=1, switch_lan_bmp=2, switch_wan_bmp=4
+		 *   YT9215S SMI port8: phy-mode=2500base-x, fixed-link 2500 FULL
+		 *
+		 * U-Boot must keep port0 at 1G SGMII so a normal 1G PC can use
+		 * failsafe Web.  Port1 is the YT9215S uplink, so its uniphy1 /
+		 * PPE port2 mode MUST be SGMII_PLUS (2500BASE-X), not 1G
+		 * SGMII/RGMII.  This was the missing piece in e and earlier.
+		 */
 		switch_mac_mode0 = <PORT_WRAPPER_SGMII0_RGMII4>;
-		switch_mac_mode1 = <PORT_WRAPPER_SGMII0_RGMII4>;
+		switch_mac_mode1 = <PORT_WRAPPER_SGMII_PLUS>;
+		switch_mac_mode2 = <PORT_WRAPPER_MAX>;
+		switch_cpu_bmp = <0x1>;
+		switch_lan_bmp = <0x2>;
+		switch_wan_bmp = <0x4>;
 		qca808x_gpio = <51>;
 		qca808x_gpio_cnt = <1>;
 
@@ -282,9 +298,16 @@
 				forced-duplex = <1>;
 			};
 			port@1 {
+				/*
+				 * PPE port2 / GMAC1 -> YT9215S uplink port8.
+				 * OpenWrt 0804 DTB has no MDIO PHY here and a fixed
+				 * 2500BASE-X full-duplex link.  Keep phy_type so the
+				 * U-Boot EDMA binding path installs the fixed-link
+				 * ops instead of the YT8821 MDIO PHY ops.
+				 */
 				phy_address = <0x0>;
 				phy_type = <YT8821_PHY_TYPE>;
-				forced-speed = <1000>;
+				forced-speed = <2500>;
 				forced-duplex = <1>;
 			};
 		};

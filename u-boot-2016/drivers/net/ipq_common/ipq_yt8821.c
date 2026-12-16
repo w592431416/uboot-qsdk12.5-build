@@ -31,6 +31,7 @@ extern int ipq_mdio_write(int mii_id, int regnum, u16 data);
  * u-boot.mbn's software link-status flag (its "now phy status is 1" is a
  * RAM flag, not an MDIO PHY read). */
 static int yt_switch_link_up;
+static int yt_switch_init_done;
 
 /* Read a Motorcomm extended register: select page @0x1E, read data @0x1F */
 static int ytphy_read_ext(u32 phy, u16 regnum)
@@ -268,11 +269,18 @@ static void yt_switch_reg_write(u32 reg, u32 val)
  *  - configure external port E_P0 = 0x1fc
  *  - set E_P0/E_P1 SerDes mode = 0
  *  - start E_P0 = 1
- *  - set E_P0 / E_P1 speed+duplex = 0x0fa
- *    (SGMII PHY mode, force link, full duplex, 1000M, RX/TX pause)
+ *  - set E_P0 / E_P1 speed+duplex = 0x27a
+ *    (2500BASE-X / SGMII_PLUS, force link, full duplex)
+ *    OpenWrt 0804 DTB confirms YT9215S port8 is fixed 2500BASE-X.
  */
 void ipq_yt8821_switch_init(void)
 {
+	/* Called once from the YT8821 port binding and once from the fixed
+	 * 2500BASE-X uplink binding.  Re-running the sequence can reset the
+	 * switch forwarding table after frames have started flowing. */
+	if (yt_switch_init_done)
+		return;
+
 	printf("start yt 8821 init\n");
 
 	yt_switch_reg_write(YT_SW_REG_IP0, 0x618);
@@ -295,10 +303,15 @@ void ipq_yt8821_switch_init(void)
 	yt_switch_reg_write(YT_SW_REG_EP0_START, 0x1);
 	printf("start E_P0 success\n");
 
-	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x0fa);
-	printf("set E_P0 speed duplex\n");
-	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x0fa);
-	printf("set E_P1 speed duplex\n");
+	/* f-version fix: OpenWrt 0804 DTB binds YT9215S SMI port8 as
+	 * 2500BASE-X fixed link, so restore 0x27a (2500 FULL) here.  The c/d/e
+	 * versions used 0x0fa (1000 FULL) because we wrongly treated the
+	 * switch uplink as the 2.5G PC port; that made GMAC1 1G while the
+	 * YT9215S SerDes was still expected to be 2.5G. */
+	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x27a);
+	printf("set E_P0 speed duplex (2500BASE-X)\n");
+	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x27a);
+	printf("set E_P1 speed duplex (2500BASE-X)\n");
 
 	/*
 	 * 2026-12-15 LAN-port fix.
@@ -394,6 +407,7 @@ void ipq_yt8821_switch_init(void)
 
 	/* u-boot.mbn sets a software link-up flag here ("now phy status is 1") */
 	yt_switch_link_up = 1;
+	yt_switch_init_done = 1;
 	printf("now phy status is %d\n", yt_switch_link_up);
 }
 
@@ -465,6 +479,54 @@ static u32 yt8821_phy_get_speed(u32 dev_id, u32 phy_id,
 		*speed = FAL_SPEED_10;
 		break;
 	}
+	return 0;
+}
+
+/* ---- Fixed 2500BASE-X uplink ops (PPE port2 / GMAC1 -> YT9215S port8) ---- */
+
+static u8 yt8821_fixed_get_link_status(u32 dev_id, u32 phy_id)
+{
+	(void)dev_id;
+	(void)phy_id;
+	/* The uplink is a fixed link: YT9215S external port8 is configured
+	 * 2500BASE-X forced by ipq_yt8821_switch_init().  There is no MDIO
+	 * PHY to poll on this port (OpenWrt 0804 DTB has no phy-handle here). */
+	return 0;
+}
+
+static u32 yt8821_fixed_get_duplex(u32 dev_id, u32 phy_id,
+				   fal_port_duplex_t *duplex)
+{
+	(void)dev_id;
+	(void)phy_id;
+	*duplex = FAL_FULL_DUPLEX;
+	return 0;
+}
+
+static u32 yt8821_fixed_get_speed(u32 dev_id, u32 phy_id,
+				  fal_port_speed_t *speed)
+{
+	(void)dev_id;
+	(void)phy_id;
+	*speed = FAL_SPEED_2500;
+	return 0;
+}
+
+int ipq_yt8821_fixed_phy_init(struct phy_ops **ops)
+{
+	struct phy_ops *yt_ops;
+
+	yt_ops = (struct phy_ops *)malloc(sizeof(struct phy_ops));
+	if (!yt_ops)
+		return -ENOMEM;
+
+	yt_ops->phy_get_link_status = yt8821_fixed_get_link_status;
+	yt_ops->phy_get_speed = yt8821_fixed_get_speed;
+	yt_ops->phy_get_duplex = yt8821_fixed_get_duplex;
+	*ops = yt_ops;
+
+	printf("YT9215S uplink fixed PHY: 2500BASE-X FULL\n");
+
 	return 0;
 }
 

@@ -82,6 +82,8 @@ extern int ipq_qca8033_phy_init(struct phy_ops **ops, u32 phy_id);
 extern int ipq_qca8081_phy_init(struct phy_ops **ops, u32 phy_id);
 #ifdef CONFIG_YT8821_PHY
 extern int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id);
+extern int ipq_yt8821_fixed_phy_init(struct phy_ops **ops);
+extern void ipq_yt8821_switch_init(void);
 #endif
 extern int ipq_qca_aquantia_phy_init(struct phy_ops **ops, u32 phy_id);
 extern int ipq_board_fw_download(unsigned int phy_addr);
@@ -2101,9 +2103,27 @@ int ipq5332_edma_init(void *edma_board_cfg)
 			 * behind the YT9215S switch and ID probing is unreliable.
 			 */
 			if (phy_info->phy_type == YT8821_PHY_TYPE) {
-				ret = ipq_yt8821_phy_init(
-					&ipq5332_edma_dev[i]->ops[phy_id],
-					phy_addr);
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600
+				if (phy_id == 1) {
+					/*
+					 * PPE port2 / GMAC1 is NOT a YT8821C MDIO
+					 * PHY.  OpenWrt xiaomibe3600-0804 binds
+					 * YT9215S port8 as a fixed 2500BASE-X
+					 * FULL link.  Use fixed-link ops so EDMA
+					 * reports FAL_SPEED_2500 and selects
+					 * xgmac_sgmiiplus instead of forcing 1G
+					 * through the 2.5G PHY driver.
+					 */
+					ipq_yt8821_switch_init();
+					ret = ipq_yt8821_fixed_phy_init(
+						&ipq5332_edma_dev[i]->ops[phy_id]);
+				} else
+#endif
+				{
+					ret = ipq_yt8821_phy_init(
+						&ipq5332_edma_dev[i]->ops[phy_id],
+						phy_addr);
+				}
 				if (ret)
 					goto init_failed;
 				continue;
