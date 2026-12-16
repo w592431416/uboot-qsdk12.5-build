@@ -1,0 +1,39 @@
+--- a/u-boot-2016/drivers/net/ipq5332/ipq5332_edma.c
++++ b/u-boot-2016/drivers/net/ipq5332/ipq5332_edma.c
+@@ -1952,6 +1952,36 @@
+ #endif
+ 
+ 	node = fdt_path_offset(gd->fdt_blob, "/ess-switch");
++
++#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600
++	/*
++	 * Xiaomi BE3600 (h-version): the Motorcomm YT9215S switch and the
++	 * whole MDIO bus sit behind a hardware reset on GPIO51.  On a normal
++	 * autonomous boot the pin idles as an input with a pull-down, i.e.
++	 * the switch stays in reset -- so every SMI read floats to 0xffff,
++	 * the switch uplink SerDes never links, and all three LAN ports are
++	 * dead no matter how the MAC/PPE speed is configured.  The stock
++	 * bootloader never releases it, and neither did our earlier versions.
++	 *
++	 * Release it here, before any MDIO/switch initialization.  This is
++	 * exactly what the Linux yt921x DSA port does (reset-gpios on the
++	 * MDIO bus / switch node, active low, 10ms assert + 100ms settle).
++	 * qca808x_gpio is already declared as <51> in our DTS.
++	 * ipq_qca8084_switch_hw_reset() drives it low (assert), waits, then
++	 * high (release); add a settle delay for the switch to come up.
++	 */
++	{
++		int sw_reset_gpio = fdtdec_get_uint(gd->fdt_blob, node,
++					"qca808x_gpio", 0);
++		if (sw_reset_gpio) {
++			printf("Release YT9215S switch reset (GPIO%d)\n",
++			       sw_reset_gpio);
++			ipq_qca8084_switch_hw_reset(sw_reset_gpio);
++			mdelay(100);
++		}
++	}
++#endif
++
+ #ifdef CONFIG_QCA8084_SWT_MODE
+ #ifdef CONFIG_QCA8084_BYPASS_MODE
+ 	qca8084_bypass_enb = fdtdec_get_uint(gd->fdt_blob, node,

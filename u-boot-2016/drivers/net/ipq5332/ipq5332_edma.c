@@ -1952,6 +1952,36 @@ int ipq5332_edma_init(void *edma_board_cfg)
 #endif
 
 	node = fdt_path_offset(gd->fdt_blob, "/ess-switch");
+
+#ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600
+	/*
+	 * Xiaomi BE3600 (h-version): the Motorcomm YT9215S switch and the
+	 * whole MDIO bus sit behind a hardware reset on GPIO51.  On a normal
+	 * autonomous boot the pin idles as an input with a pull-down, i.e.
+	 * the switch stays in reset -- so every SMI read floats to 0xffff,
+	 * the switch uplink SerDes never links, and all three LAN ports are
+	 * dead no matter how the MAC/PPE speed is configured.  The stock
+	 * bootloader never releases it, and neither did our earlier versions.
+	 *
+	 * Release it here, before any MDIO/switch initialization.  This is
+	 * exactly what the Linux yt921x DSA port does (reset-gpios on the
+	 * MDIO bus / switch node, active low, 10ms assert + 100ms settle).
+	 * qca808x_gpio is already declared as <51> in our DTS.
+	 * ipq_qca8084_switch_hw_reset() drives it low (assert), waits, then
+	 * high (release); add a settle delay for the switch to come up.
+	 */
+	{
+		int sw_reset_gpio = fdtdec_get_uint(gd->fdt_blob, node,
+					"qca808x_gpio", 0);
+		if (sw_reset_gpio) {
+			printf("Release YT9215S switch reset (GPIO%d)\n",
+			       sw_reset_gpio);
+			ipq_qca8084_switch_hw_reset(sw_reset_gpio);
+			mdelay(100);
+		}
+	}
+#endif
+
 #ifdef CONFIG_QCA8084_SWT_MODE
 #ifdef CONFIG_QCA8084_BYPASS_MODE
 	qca8084_bypass_enb = fdtdec_get_uint(gd->fdt_blob, node,
@@ -2106,15 +2136,13 @@ int ipq5332_edma_init(void *edma_board_cfg)
 #ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600
 				if (phy_id == 1) {
 					/*
-					 * PPE port2 / GMAC1 -> YT9215S uplink port8.
-					 * g-version: NOT a YT8821C MDIO PHY.  Use
-					 * fixed-link ops reporting FAL_SPEED_1000
-					 * so EDMA takes the SAME pqsgmii 1000M path
-					 * that makes port0 (2.5G PC port) work, just
-					 * with port index 1.  The f-version's
-					 * 2500BASE-X / xgmac_sgmiiplus path never
-					 * brought up GMAC1 TX on this board (zero
-					 * frames out even with active_port=1).
+					 * PPE port2 / GMAC1 is NOT a YT8821C MDIO
+					 * PHY.  OpenWrt xiaomibe3600-0804 binds
+					 * YT9215S port8 as a fixed 2500BASE-X
+					 * FULL link.  Use fixed-link ops so EDMA
+					 * reports FAL_SPEED_2500 and selects
+					 * xgmac_sgmiiplus instead of forcing 1G
+					 * through the 2.5G PHY driver.
 					 */
 					ipq_yt8821_switch_init();
 					ret = ipq_yt8821_fixed_phy_init(

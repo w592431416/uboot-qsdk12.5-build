@@ -303,15 +303,15 @@ void ipq_yt8821_switch_init(void)
 	yt_switch_reg_write(YT_SW_REG_EP0_START, 0x1);
 	printf("start E_P0 success\n");
 
-	/* g-version: force the YT9215S external/uplink SerDes to 1000 FULL
-	 * (0x0fa) so it matches GMAC1 running the pqsgmii 1000M path -- the
-	 * same setup that makes port0 (2.5G PC port) work.  The f-version
-	 * tried 0x27a (2500BASE-X) + xgmac_sgmiiplus but GMAC1 TX never came
-	 * up on this board. */
-	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x0fa);
-	printf("set E_P0 speed duplex (1000BASE-X)\n");
-	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x0fa);
-	printf("set E_P1 speed duplex (1000BASE-X)\n");
+	/* f-version fix: OpenWrt 0804 DTB binds YT9215S SMI port8 as
+	 * 2500BASE-X fixed link, so restore 0x27a (2500 FULL) here.  The c/d/e
+	 * versions used 0x0fa (1000 FULL) because we wrongly treated the
+	 * switch uplink as the 2.5G PC port; that made GMAC1 1G while the
+	 * YT9215S SerDes was still expected to be 2.5G. */
+	yt_switch_reg_write(YT_SW_REG_EP0_SPEED, 0x27a);
+	printf("set E_P0 speed duplex (2500BASE-X)\n");
+	yt_switch_reg_write(YT_SW_REG_EP1_SPEED, 0x27a);
+	printf("set E_P1 speed duplex (2500BASE-X)\n");
 
 	/*
 	 * 2026-12-15 LAN-port fix.
@@ -482,18 +482,15 @@ static u32 yt8821_phy_get_speed(u32 dev_id, u32 phy_id,
 	return 0;
 }
 
-/* ---- Fixed 1000BASE-X uplink ops (PPE port2 / GMAC1 -> YT9215S port8) ----
- * g-version: report FAL_SPEED_1000 so EDMA takes the same pqsgmii path that
- * the working 2.5G port (port0) uses, just with port index 1.  The f-version
- * 2500BASE-X / xgmac_sgmiiplus path never brought up GMAC1 TX on this board.
- */
+/* ---- Fixed 2500BASE-X uplink ops (PPE port2 / GMAC1 -> YT9215S port8) ---- */
 
 static u8 yt8821_fixed_get_link_status(u32 dev_id, u32 phy_id)
 {
 	(void)dev_id;
 	(void)phy_id;
-	/* Fixed link: YT9215S external port8 is forced 1000 FULL by
-	 * ipq_yt8821_switch_init().  No MDIO PHY to poll here. */
+	/* The uplink is a fixed link: YT9215S external port8 is configured
+	 * 2500BASE-X forced by ipq_yt8821_switch_init().  There is no MDIO
+	 * PHY to poll on this port (OpenWrt 0804 DTB has no phy-handle here). */
 	return 0;
 }
 
@@ -511,7 +508,7 @@ static u32 yt8821_fixed_get_speed(u32 dev_id, u32 phy_id,
 {
 	(void)dev_id;
 	(void)phy_id;
-	*speed = FAL_SPEED_1000;
+	*speed = FAL_SPEED_2500;
 	return 0;
 }
 
@@ -528,7 +525,7 @@ int ipq_yt8821_fixed_phy_init(struct phy_ops **ops)
 	yt_ops->phy_get_duplex = yt8821_fixed_get_duplex;
 	*ops = yt_ops;
 
-	printf("YT9215S uplink fixed PHY: 1000BASE-X FULL\n");
+	printf("YT9215S uplink fixed PHY: 2500BASE-X FULL\n");
 
 	return 0;
 }
