@@ -60,4 +60,19 @@ static inline void led_all_toggle(void)
 	led_control_all(LED_OP_TOGGLE);
 }
 
+/**
+ * led_blink() - blink a labeled LED a number of times (blocking)
+ * @label: LED label as defined in the DTS "leds" node
+ * @times: number of on/off cycles
+ * @on_ms: duration in ms the LED stays on during each cycle
+ * @off_ms: duration in ms the LED stays off during each cycle
+ *
+ * Uses the same label-based LED framework as led_on()/led_off(), so it works
+ * for any board that defines the given label in its DTS.  Intended for short
+ * one-shot visual confirmations (e.g. successful entry into web failsafe).
+ * LEDs without a matching label are silently ignored.
+ */
+void led_blink(const char *label, unsigned int times,
+	       unsigned int on_ms, unsigned int off_ms);
+
 #endif /* __IPQ_LED__ */

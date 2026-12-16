@@ -252,15 +252,35 @@ static void yt8821_config(u32 phy)
 /* ---- YT9215S switch init (reverse-engineered from u-boot.mbn) ---- */
 
 /*
- * Write a 32-bit YT9215S switch register through the MDIO 0x1d indirect
- * window. This mirrors u-boot.mbn's yt_switch_reg_write at 0x4a4308d4.
+ * Access a 32-bit YT9215S switch register through the MDIO 0x1d SMI window.
+ *
+ * i-version: use the mainline Linux yt921x protocol -- the address is
+ * latched by writing hi16 then lo16 to the SAME ADDR|WRITE MII register (0),
+ * and the value is written/read as hi16 then lo16 on the SAME DATA MII
+ * register (2 for write, 3 for read).  See yt921x_reg_mdio_write/read().
+ *
+ * The previous scheme (addr_hi->reg0, addr_lo->reg1, data_hi->reg2,
+ * data_lo->reg3) put the low half-words into the DATA|READ / unrelated
+ * windows and likely never programmed the switch at all.
  */
 static void yt_switch_reg_write(u32 reg, u32 val)
 {
-	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_PAGE_HI, (u16)(reg >> 16));
-	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_PAGE_LO, (u16)(reg & 0xffff));
-	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_HI, (u16)(val >> 16));
-	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_LO, (u16)(val & 0xffff));
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_ADDR_WR, (u16)(reg >> 16));
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_ADDR_WR, (u16)(reg & 0xffff));
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_WR, (u16)(val >> 16));
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_WR, (u16)(val & 0xffff));
+}
+
+/* Read back a 32-bit switch register (mainline protocol) for diagnostics. */
+static u32 yt_switch_reg_read(u32 reg)
+{
+	u32 hi, lo;
+
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_ADDR_WR, (u16)(reg >> 16));
+	yt_write(YT_SW_MDIO_ADDR, YT_SW_REG_ADDR_WR, (u16)(reg & 0xffff));
+	hi = yt_read(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_RD);
+	lo = yt_read(YT_SW_MDIO_ADDR, YT_SW_REG_DATA_RD);
+	return (hi << 16) | (lo & 0xffff);
 }
 
 /*
@@ -282,6 +302,14 @@ void ipq_yt8821_switch_init(void)
 		return;
 
 	printf("start yt 8821 init\n");
+
+	/* i-version diagnostic: read the switch CHIP_ID (0x80008) through the
+	 * SMI window.  A sane value (non-0xffff, major in the high halfword)
+	 * proves the window protocol is correct and the switch is programmed;
+	 * 0xffff means the SMI access is still wrong / switch not released.
+	 */
+	printf("YT9215S CHIP_ID @0x80008 = 0x%08x\n",
+	       yt_switch_reg_read(0x80008));
 
 	yt_switch_reg_write(YT_SW_REG_IP0, 0x618);
 	printf("init I_P0 success\n");

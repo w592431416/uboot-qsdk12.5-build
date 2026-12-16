@@ -210,6 +210,20 @@ void do_httpd_check(void)
 {
 	if (check_9008_mode_and_failsafe_env() ||
 		is_any_button_pressed_for_enough_time()) {
+#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600) || \
+	defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO)
+		/*
+		 * Xiaomi BE3600: visible confirmation that the reset button
+		 * was accepted and web failsafe was really entered.  Blink the
+		 * blue "system_led" (GPIO30) 3 times right after the countdown,
+		 * before httpd starts.  httpd/handle_start_led_state() will
+		 * then leave the "blink_led" lit as the running indication.
+		 * Same label-based ipq_led framework used by the other Xiaomi
+		 * boards (ax1800/ax3600/redmi ax6).
+		 */
+		puts("Entering web failsafe: blinking blue LED 3 times\n");
+		led_blink("system_led", 3, 150, 150);
+#endif
 		run_command("httpd", 0);
 		cli_loop();
 	}

@@ -131,3 +131,18 @@ void led_control_all(led_op_t op)
             gpio_set_value(gpio, value);
 	}
 }
+
+void led_blink(const char *label, unsigned int times,
+	       unsigned int on_ms, unsigned int off_ms)
+{
+	unsigned int i;
+
+	/* End with the LED off so a burst never leaves it stuck on. */
+	for (i = 0; i < times; i++) {
+		led_on(label);
+		mdelay(on_ms);
+		led_off(label);
+		if (i + 1 < times)
+			mdelay(off_ms);
+	}
+}

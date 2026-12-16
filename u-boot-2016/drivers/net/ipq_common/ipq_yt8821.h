@@ -138,15 +138,31 @@
 #define YTPHY_LINK_UP_TIMEOUT			1000
 
 /*
- * YT9215S 5-port switch register access window (reverse-engineered from
- * the known-good u-boot.mbn). Registers are 32-bit, accessed indirectly via
- * MDIO device 0x1d: page hi->reg0, page lo->reg1, data hi->reg2, data lo->reg3.
+ * YT9215S 5-port switch register access window.
+ *
+ * i-version: align with the mainline Linux yt921x DSA driver (v6.19), which
+ * is the driver the OpenWrt RD15 ports use to bring these exact LAN ports up
+ * at ~910 Mb/s.  The SMI window is a 2-register interface encoded by bit1
+ * (ADDR/DATA) and bit0 (WRITE/READ) of the MII register number:
+ *   ADDR  + WRITE = MII reg 0   : write hi16 then lo16 to the SAME reg 0
+ *   DATA  + WRITE = MII reg 2   : write hi16 then lo16 to the SAME reg 2
+ *   DATA  + READ  = MII reg 3   : read  hi16 then lo16 from the SAME reg 3
+ *
+ * The earlier reverse-engineered version used four distinct regs
+ * (0=addr_hi, 1=addr_lo, 2=data_hi, 3=data_lo).  If the silicon implements the
+ * mainline "write twice to one reg" latching, that older scheme put the low
+ * half-words into the wrong (READ-window) registers and every switch register
+ * write silently failed -- which is exactly the "LAN dead while PHY alive"
+ * symptom.  Keep the old macro names as aliases for compatibility.
  */
 #define YT_SW_MDIO_ADDR			0x1d
-#define YT_SW_REG_PAGE_HI		0
-#define YT_SW_REG_PAGE_LO		1
-#define YT_SW_REG_DATA_HI		2
-#define YT_SW_REG_DATA_LO		3
+#define YT_SW_REG_ADDR_WR		0	/* ADDR|WRITE: write hi then lo */
+#define YT_SW_REG_DATA_WR		2	/* DATA|WRITE: write hi then lo */
+#define YT_SW_REG_DATA_RD		3	/* DATA|READ : read  hi then lo */
+#define YT_SW_REG_PAGE_HI		YT_SW_REG_ADDR_WR
+#define YT_SW_REG_PAGE_LO		YT_SW_REG_ADDR_WR
+#define YT_SW_REG_DATA_HI		YT_SW_REG_DATA_WR
+#define YT_SW_REG_DATA_LO		YT_SW_REG_DATA_WR
 
 /* YT9215S init sequence: internal ports I_P0..I_P4, external E_P0/E_P1 */
 #define YT_SW_REG_IP0			0x00080100
