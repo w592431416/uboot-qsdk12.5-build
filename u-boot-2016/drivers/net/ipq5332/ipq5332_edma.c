@@ -2106,13 +2106,15 @@ int ipq5332_edma_init(void *edma_board_cfg)
 #ifdef CONFIG_TARGET_IPQ5332_XIAOMI_BE3600
 				if (phy_id == 1) {
 					/*
-					 * PPE port2 / GMAC1 is NOT a YT8821C MDIO
-					 * PHY.  OpenWrt xiaomibe3600-0804 binds
-					 * YT9215S port8 as a fixed 2500BASE-X
-					 * FULL link.  Use fixed-link ops so EDMA
-					 * reports FAL_SPEED_2500 and selects
-					 * xgmac_sgmiiplus instead of forcing 1G
-					 * through the 2.5G PHY driver.
+					 * PPE port2 / GMAC1 -> YT9215S uplink port8.
+					 * g-version: NOT a YT8821C MDIO PHY.  Use
+					 * fixed-link ops reporting FAL_SPEED_1000
+					 * so EDMA takes the SAME pqsgmii 1000M path
+					 * that makes port0 (2.5G PC port) work, just
+					 * with port index 1.  The f-version's
+					 * 2500BASE-X / xgmac_sgmiiplus path never
+					 * brought up GMAC1 TX on this board (zero
+					 * frames out even with active_port=1).
 					 */
 					ipq_yt8821_switch_init();
 					ret = ipq_yt8821_fixed_phy_init(

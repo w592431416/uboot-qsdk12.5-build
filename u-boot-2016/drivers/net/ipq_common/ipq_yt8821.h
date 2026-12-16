@@ -197,9 +197,10 @@
 
 void ipq_yt8821_switch_init(void);
 int ipq_yt8821_phy_init(struct phy_ops **ops, u32 phy_id);
-/* PPE port2 / GMAC1 uplink to YT9215S port8: fixed 2500BASE-X FULL,
- * no MDIO PHY.  Mirrors OpenWrt 0804 DTB "phy-mode=2500base-x" +
- * "fixed-link { speed = <2500>; full-duplex; }". */
+/* PPE port2 / GMAC1 uplink to YT9215S port8: fixed 1000BASE-X FULL,
+ * no MDIO PHY.  g-version reports FAL_SPEED_1000 so EDMA uses the proven
+ * pqsgmii path (same as port0).  The f-version 2500BASE-X setting left
+ * GMAC1 TX dead on this board. */
 int ipq_yt8821_fixed_phy_init(struct phy_ops **ops);
 
 #endif /* _IPQ_YT8821_H_ */
