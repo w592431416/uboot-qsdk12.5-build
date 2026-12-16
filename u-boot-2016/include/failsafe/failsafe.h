@@ -62,7 +62,18 @@ enum {
 static inline void handle_start_led_state(void)
 {
 	led_all_off();
+#if defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600) || \
+	defined(CONFIG_TARGET_IPQ5332_XIAOMI_BE3600_PRO)
+	/*
+	 * Xiaomi BE3600: keep the blue "system_led" (GPIO30) steady on while
+	 * web failsafe is running.  On entry do_httpd_check() first blinks the
+	 * amber "blink_led" 3 times, then httpd reaches here and leaves blue
+	 * lit as the "failsafe active" indication.
+	 */
+	led_on("system_led");
+#else
 	led_on("blink_led");
+#endif
 }
 
 static inline void handle_fail_led_state(void)
